@@ -1,0 +1,380 @@
+[worldserver]
+
+########################################
+# Zombie Outbreak event (phases 1-5)
+########################################
+#
+#    ZombieOutbreak.Enable
+#        Description: Allow outbreaks to start. Infected characters can still
+#                     be cured while this is 0.
+#        Default:     1
+
+ZombieOutbreak.Enable = 1
+
+#    ZombieOutbreak.Zones
+#        Description: Space-separated zone IDs an outbreak can start in when no
+#                     zone is given. List them in game with .outbreak zones.
+#        Default:     "12 40 44 10 14 17 215 85 130 141 148 1 38"
+#                     (Elwynn, Westfall, Redridge, Duskwood, Durotar, Barrens,
+#                      Mulgore, Tirisfal, Silverpine, Teldrassil, Darkshore,
+#                      Dun Morogh, Loch Modan)
+
+ZombieOutbreak.Zones = "12 40 44 10 14 17 215 85 130 141 148 1 38"
+
+#    ZombieOutbreak.DurationMinutes
+#        Description: How long the spreading phase lasts if nobody completes
+#                     the cure quest first.
+#        Default:     10080 (7 days)
+
+ZombieOutbreak.DurationMinutes = 10080
+
+#    ZombieOutbreak.Auras
+#        Description: Space-separated cosmetic spell IDs shown on the infected.
+#        Default:     "41290 51201" (Disease Cloud, Cosmetic - Smoking Corpse)
+
+ZombieOutbreak.Auras = "41290 51201"
+
+#    ZombieOutbreak.DebuffSpell
+#        Description: Harmless aura used as the visible infection debuff.
+#                     0 = none.
+#        Default:     45771 (Scourge Infection)
+
+ZombieOutbreak.DebuffSpell = 45771
+
+#    ZombieOutbreak.Announce.*
+#        Description: World messages. Each one can be turned off.
+#                     PatientZeroName names patient zero in the message.
+#                     ScreenText also shows messages in the middle of the screen.
+#        Default:     Start 1, PatientZero 1, PatientZeroName 0, Contained 1,
+#                     AllClean 1, ScreenText 1
+
+ZombieOutbreak.Announce.Start = 1
+ZombieOutbreak.Announce.PatientZero = 1
+ZombieOutbreak.Announce.PatientZeroName = 0
+ZombieOutbreak.Announce.Contained = 1
+ZombieOutbreak.Announce.AllClean = 1
+ZombieOutbreak.Announce.ScreenText = 1
+
+#    ZombieOutbreak.Test.LocalOnly
+#        Description: Test mode. World messages are only written to the server
+#                     log. Later phases also keep spreading inside the start zone.
+#        Default:     0
+
+ZombieOutbreak.Test.LocalOnly = 0
+
+#    ZombieOutbreak.Debug
+#        Description: Detailed logging to Server.log. Also .outbreak debug on|off.
+#        Default:     0
+
+ZombieOutbreak.Debug = 0
+
+########################################
+# Phase 2: zombie skills and flavour
+########################################
+#
+#    ZombieOutbreak.Bite.*
+#        Description: Infected players and bots get a temporary Bite button
+#                     (Bite.Spell) they can use on anyone. If the target is out
+#                     of melee reach but within Bite.LeapRange yards, they leap
+#                     at it first (with Bite.Leap = 1), then bite.
+#                     The bite itself is Bite.EffectSpell ("Bite!": heals the
+#                     biter 3%). While the outbreak is spreading it infects the
+#                     target with Bite.Chance percent; afterwards it no longer
+#                     infects. Bite.CooldownSec stops spamming.
+#                     The button needs a long client-side range, which is why
+#                     it isn't "Bite!" itself (5 yards). Alternative button:
+#                     43974 ("Infect!", 100 yards, plain icon).
+#        Default:     Enable 1, Spell 54932 ("Aerial Leap", 60 yards),
+#                     EffectSpell 43948 ("Bite!"), Chance 100, Leap 1,
+#                     LeapRange 25, CooldownSec 3
+
+ZombieOutbreak.Bite.Enable = 1
+ZombieOutbreak.Bite.Spell = 54932
+ZombieOutbreak.Bite.EffectSpell = 43948
+ZombieOutbreak.Bite.Chance = 100
+ZombieOutbreak.Bite.Leap = 1
+ZombieOutbreak.Bite.LeapRange = 25
+ZombieOutbreak.Bite.CooldownSec = 3
+
+#    ZombieOutbreak.Feast.*
+#        Description: Infected players and bots get a temporary Cannibalize:
+#                     eat a nearby humanoid or undead corpse to heal (same as
+#                     the Forsaken racial, including its 2 minute cooldown).
+#        Default:     Enable 1, Spell 20577 (Cannibalize)
+
+ZombieOutbreak.Feast.Enable = 1
+ZombieOutbreak.Feast.Spell = 20577
+
+#    ZombieOutbreak.Groans.*
+#        Description: Infected characters groan now and then (a random sound
+#                     from Groans.Sounds every MinSec-MaxSec seconds), and play
+#                     CombatSound when they enter combat. 0 = no combat sound.
+#        Default:     Enable 1, Sounds "1472 1473 409 12940", MinSec 40,
+#                     MaxSec 120, CombatSound 1473
+
+ZombieOutbreak.Groans.Enable = 1
+ZombieOutbreak.Groans.Sounds = "1472 1473 409 12940"
+ZombieOutbreak.Groans.MinSec = 40
+ZombieOutbreak.Groans.MaxSec = 120
+ZombieOutbreak.Groans.CombatSound = 1473
+
+#    ZombieOutbreak.Chat.*
+#        Description: Infected players' chat messages have a Chat.Chance percent
+#                     chance to get a groan (one word swapped, or a groan added).
+#                     Commands and messages with links are never mangled.
+#                     Infected bots say one of Chat.BotLines when they groan,
+#                     with Chat.BotChance percent. Lists are separated by |.
+#        Default:     Enable 1, Chance 25, BotChance 30
+
+ZombieOutbreak.Chat.Enable = 1
+ZombieOutbreak.Chat.Chance = 25
+ZombieOutbreak.Chat.Words = "Braaains|Mrrrgh|Uuuurgh|Fleeesh|Hnnnngh"
+ZombieOutbreak.Chat.BotChance = 30
+ZombieOutbreak.Chat.BotLines = "Braaains...|Fleeesh... must... feast...|Uuurrgh...|So... hungry...|Join us..."
+
+########################################
+# Phase 3: the Apothecary, his quest and the cure
+########################################
+#
+#    The NPC, items and quest are in the world database
+#    (data/sql/db-world/zombie_outbreak_cure.sql). The IDs below must match it.
+#    Quest sample count (5) and the cure's price (1 gold) are set in that SQL.
+#
+#    ZombieOutbreak.Cure.QuestEnable
+#        Description: Offer "Replicate the Immunity" while the outbreak spreads.
+#                     The first player to turn it in ends the spreading phase.
+#        Default:     1
+
+ZombieOutbreak.Cure.QuestEnable = 1
+
+#    ZombieOutbreak.Cure.QuestGrantsImmunity
+#        Description: Turning in the quest makes the player immune to bites
+#                     until the next outbreak starts. A thrown cure never does.
+#        Default:     1
+
+ZombieOutbreak.Cure.QuestGrantsImmunity = 1
+
+#    ZombieOutbreak.Cure.Samples*
+#        Description: Where Infected Samples for the cure quest come from. Only
+#                     players with the quest in their log get them.
+#                     SamplesFromPlayers: killing an infected player or bot in
+#                     the open world (not dungeons, battlegrounds or arenas).
+#                     SamplesFromNpcs: killing an infected NPC.
+#                     SampleChance: percent chance per kill.
+#                     SampleVictimCooldownSec: the same player or bot gives at
+#                     most one sample this often, so a friend can't be farmed.
+#                     GMs can use .additem 5438.
+#        Default:     SamplesFromPlayers 1, SamplesFromNpcs 0, SampleChance 100,
+#                     SampleVictimCooldownSec 300
+
+ZombieOutbreak.Cure.SamplesFromPlayers = 1
+ZombieOutbreak.Cure.SamplesFromNpcs = 0
+ZombieOutbreak.Cure.SampleChance = 100
+ZombieOutbreak.Cure.SampleVictimCooldownSec = 300
+
+#    ZombieOutbreak.Cure.ThrowRange
+#        Description: Maximum distance in yards for throwing the cure.
+#        Default:     30
+
+ZombieOutbreak.Cure.ThrowRange = 30
+
+#    The shop only sells the cure once it is discovered: after the first quest
+#    turn-in, or when the spreading phase ends on its timer (so the infected are
+#    never stuck). It is taken off sale again when the next outbreak starts.
+#
+#    IDs (change only together with the SQL file)
+#        QuestId 30500, WorldState 30500 (1 while spreading; the quest's
+#        availability condition checks it), ShopWorldState 30501 (1 once the
+#        cure is discovered; the shop's condition checks it), Spell 48309 (the
+#        cure's carrier spell, "Cure Infection"), Item 2462 (Apothecary's Cure),
+#        SampleItem 5438 (Infected Sample), ApothecaryEntry 601100.
+#        Items 2462 and 5438 are repurposed unused items: the client only shows
+#        icons and "Use" for item IDs it already knows.
+
+ZombieOutbreak.Cure.QuestId = 30500
+ZombieOutbreak.Cure.WorldState = 30500
+ZombieOutbreak.Cure.ShopWorldState = 30501
+ZombieOutbreak.Cure.Spell = 48309
+ZombieOutbreak.Cure.Item = 2462
+ZombieOutbreak.Cure.SampleItem = 5438
+ZombieOutbreak.Cure.ApothecaryEntry = 601100
+
+########################################
+# Phase 4: NPCs, trigger, bots and status
+########################################
+#
+#    ZombieOutbreak.Npc.*
+#        Description: NPCs can be infected while the outbreak spreads. Infected
+#                     NPCs show the look, groan, sometimes /say a BotLines line
+#                     (humanoids, Npc.ChatChance percent), and out of combat
+#                     shamble towards the nearest uninfected player, bot or NPC
+#                     within Npc.SeekRadius yards and bite it. With nothing to
+#                     bite they shamble to random spots up to Npc.WanderRadius
+#                     yards away (0 = stand still).
+#                     Never infected: Apothecary Grimsby, bosses, pets, totems,
+#                     critters, triggers, anything in dungeons/raids/BGs, and,
+#                     if enabled, service NPCs (vendors, trainers, quest givers,
+#                     flight masters, innkeepers, bankers, ...) and guards.
+#                     Npc.Types: creature types that can catch it
+#                     (1 beast, 2 dragonkin, 3 demon, 4 elemental, 5 giant,
+#                      6 undead, 7 humanoid, 9 mechanical).
+#                     When the spreading ends, every NPC is cured and walks home.
+#        Default:     Enable 1, Types "1 7", ExcludeServiceNpcs 0, ExcludeGuards 0,
+#                     SeekRadius 30, WanderRadius 12, AiIntervalMs 2000, BiteCooldownSec 5,
+#                     ChatChance 20
+
+ZombieOutbreak.Npc.Enable = 1
+ZombieOutbreak.Npc.Types = "1 7"
+ZombieOutbreak.Npc.ExcludeServiceNpcs = 0
+ZombieOutbreak.Npc.ExcludeGuards = 0
+ZombieOutbreak.Npc.SeekRadius = 30
+ZombieOutbreak.Npc.WanderRadius = 12
+ZombieOutbreak.Npc.AiIntervalMs = 2000
+ZombieOutbreak.Npc.BiteCooldownSec = 5
+ZombieOutbreak.Npc.ChatChance = 20
+
+#    ZombieOutbreak.Proximity.*
+#        Description: Every IntervalMs, each infected player, bot or NPC gives it
+#                     to NPCs within Radius yards with Chance percent.
+#                     (Players and bots only catch it from bites.)
+#        Default:     Enable 1, Radius 5, Chance 20, IntervalMs 2000
+
+ZombieOutbreak.Proximity.Enable = 1
+ZombieOutbreak.Proximity.Radius = 5
+ZombieOutbreak.Proximity.Chance = 20
+ZombieOutbreak.Proximity.IntervalMs = 2000
+
+#    ZombieOutbreak.MaxInfectedNpcs / MaxInfectedNpcsPerZone
+#        Description: Optional caps on infected NPCs (whole world, per zone). 0 = no cap.
+#        Default:     0, 0
+
+ZombieOutbreak.MaxInfectedNpcs = 0
+ZombieOutbreak.MaxInfectedNpcsPerZone = 0
+
+#    ZombieOutbreak.Announce.Spread
+#        Description: World message the first time an NPC in a zone is infected.
+#        Default:     1
+
+ZombieOutbreak.Announce.Spread = 1
+
+#    ZombieOutbreak.Schedule.*
+#        Description: Start outbreaks automatically. Every CheckMinutes, if no
+#                     outbreak is spreading, at least MinDaysBetween days have
+#                     passed since the last one ended, and at least
+#                     MinRealPlayers real (non-bot, non-GM) players are online,
+#                     an outbreak starts with Chance percent in a random zone.
+#        Default:     Enable 0, CheckMinutes 60, Chance 10, MinDaysBetween 7,
+#                     MinRealPlayers 1
+
+ZombieOutbreak.Schedule.Enable = 0
+ZombieOutbreak.Schedule.CheckMinutes = 60
+ZombieOutbreak.Schedule.Chance = 10
+ZombieOutbreak.Schedule.MinDaysBetween = 7
+ZombieOutbreak.Schedule.MinRealPlayers = 1
+
+#    ZombieOutbreak.Bots.KeepOnline
+#        Description: While the outbreak spreads, keep random bots logged in even
+#                     with Playerbots.DisabledWithoutRealPlayer = 1 and no real
+#                     player online (needs the local mod-playerbots patch).
+#        Default:     1
+
+ZombieOutbreak.Bots.KeepOnline = 1
+
+#    ZombieOutbreak.Cure.RemoveOnNewOutbreak
+#        Description: When a new outbreak starts, delete every Apothecary's Cure
+#                     from every character (bags and bank, online and offline).
+#        Default:     1
+
+ZombieOutbreak.Cure.RemoveOnNewOutbreak = 1
+
+#    ZombieOutbreak.Addon.*
+#        Description: Send outbreak status to the ZombieOutbreak client addon
+#                     every IntervalSec seconds (and on login and zone change).
+#                     Players without the addon see nothing; they can use the
+#                     .outbreak command instead.
+#        Default:     Enable 1, IntervalSec 30
+
+ZombieOutbreak.Addon.Enable = 1
+ZombieOutbreak.Addon.IntervalSec = 30
+
+########################################
+# Phase 5: bots
+########################################
+#
+#    ZombieOutbreak.WakeBots / WakeBotsOnSpread
+#        Description: Keep random bots fully active (not throttled) in the
+#                     outbreak zone, and in every zone the infection reaches,
+#                     even with no real player nearby (local mod-playerbots
+#                     patch). Only while spreading.
+#        Default:     1, 1
+
+ZombieOutbreak.WakeBots = 1
+ZombieOutbreak.WakeBotsOnSpread = 1
+
+#    ZombieOutbreak.Bots.Enable / Hunt
+#        Description: Enable: bots take part (hunting and the cure economy).
+#                     Hunt: while spreading, infected bots stop their normal
+#                     routine and hunt the nearest uninfected player, bot or NPC
+#                     within Bots.SeekRadius yards: leap, bite, and feast on a
+#                     corpse when below half health. They get their routine
+#                     back when cured or when the spreading ends.
+#        Default:     1, 1
+
+ZombieOutbreak.Bots.Enable = 1
+ZombieOutbreak.Bots.Hunt = 1
+
+#    ZombieOutbreak.Bots.RespectRealPlayerGroups
+#        Description: Bots in a group with a real player keep following that
+#                     player; when infected they only bite what is in reach,
+#                     and they don't go off to buy or throw cures.
+#        Default:     1
+
+ZombieOutbreak.Bots.RespectRealPlayerGroups = 1
+
+#    ZombieOutbreak.Bots.SeekRadius / AiIntervalMs
+#        Description: How far infected bots look for someone to bite (curers
+#                     look twice as far for infected bots), and how often each
+#                     bot decides what to do.
+#        Default:     40, 2000
+
+ZombieOutbreak.Bots.SeekRadius = 40
+ZombieOutbreak.Bots.AiIntervalMs = 2000
+
+#    ZombieOutbreak.Bots.SeekerPercent
+#        Description: When the cure goes on sale, this percent of the bots in
+#                     affected zones go to Apothecary Grimsby to buy it. Every
+#                     bot that gets cured does too. They "hearth" (10 s), get
+#                     teleported to Grimsby in their faction's capital, buy it,
+#                     and come back. Then they cure others.
+#        Default:     10
+
+ZombieOutbreak.Bots.SeekerPercent = 10
+
+#    ZombieOutbreak.Bots.CureRealPlayerChance / RealPlayerRange
+#        Description: Bots with the cure always go for infected bots first.
+#                     With no infected bot around, each decision has this
+#                     percent chance to pick an infected real player within
+#                     RealPlayerRange yards on the same map: the bot yells one
+#                     of Bots.AnnounceLines (and whispers it to the player),
+#                     then comes and throws the cure at them. %s = player name.
+#        Default:     5, 300
+
+ZombieOutbreak.Bots.CureRealPlayerChance = 5
+ZombieOutbreak.Bots.RealPlayerRange = 300
+ZombieOutbreak.Bots.AnnounceLines = "Hold still, %s! I've got the Apothecary's cure!|%s! Don't move, this is going to sting!|Coming for you, %s! Cure incoming!"
+
+#    ZombieOutbreak.Bots.CurerIdleMinutes
+#        Description: A bot with the cure that finds nobody to cure for this
+#                     long goes back to its normal routine.
+#        Default:     10
+
+ZombieOutbreak.Bots.CurerIdleMinutes = 10
+
+#    ZombieOutbreak.Bots.CuredGetCure
+#        Description: Once the cure is discovered, a random bot that gets cured
+#                     takes up the cure on the spot and starts curing others,
+#                     without travelling to Apothecary Grimsby. With 0 it makes
+#                     the trip like the other seekers.
+#        Default:     1
+
+ZombieOutbreak.Bots.CuredGetCure = 1

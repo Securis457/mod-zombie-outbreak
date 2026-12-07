@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: Zombie Outbreak
+## Notes: Shows the server's zombie outbreak status: a warning panel while an outbreak is active, how much of the world is infected, and an alert when you enter a zone with infected players or NPCs.
+## Author: Mrglglgl and Chill
+## Version: 1.0
+## SavedVariables: ZombieOutbreakDB
+
+ZombieOutbreak.lua

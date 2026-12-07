@@ -1,0 +1,172 @@
+diff --git a/src/Bot/PlayerbotAI.cpp b/src/Bot/PlayerbotAI.cpp
+index a68bfc3b..e0846a4d 100644
+--- a/src/Bot/PlayerbotAI.cpp
++++ b/src/Bot/PlayerbotAI.cpp
+@@ -2966,7 +2966,8 @@ bool PlayerbotAI::SayToGuild(std::string const& msg)
+             {
+                 return false;
+             }
+-            guild->BroadcastToGuild(bot->GetSession(), false, msg.c_str(), LANG_UNIVERSAL);
++            guild->BroadcastToGuild(bot->GetSession(), false, sRandomPlayerbotMgr.FilterBotChat(bot, msg),
++                                    LANG_UNIVERSAL);
+             return true;
+         }
+     }
+@@ -2988,7 +2989,7 @@ bool PlayerbotAI::SayToWorld(std::string const& msg)
+     // no zone
+     if (Channel* worldChannel = cMgr->GetChannel("World", bot))
+     {
+-        worldChannel->Say(bot->GetGUID(), msg.c_str(), LANG_UNIVERSAL);
++        worldChannel->Say(bot->GetGUID(), sRandomPlayerbotMgr.FilterBotChat(bot, msg), LANG_UNIVERSAL);
+         return true;
+     }
+ 
+@@ -3041,7 +3042,7 @@ bool PlayerbotAI::SayToChannel(std::string const& msg, ChatChannelId const& chan
+             // Final check to ensure the channel is correct before trying to say something
+             if (channel)
+             {
+-                channel->Say(bot->GetGUID(), msg.c_str(), LANG_UNIVERSAL);
++                channel->Say(bot->GetGUID(), sRandomPlayerbotMgr.FilterBotChat(bot, msg), LANG_UNIVERSAL);
+                 return true;
+             }
+         }
+@@ -3056,8 +3057,8 @@ bool PlayerbotAI::SayToParty(std::string const& msg)
+         return false;
+ 
+     WorldPacket data;
+-    ChatHandler::BuildChatPacket(data, CHAT_MSG_PARTY, LANG_UNIVERSAL, bot->GetGUID(), {}, msg, CHAT_TAG_NONE,
+-                                 bot->GetName());
++    ChatHandler::BuildChatPacket(data, CHAT_MSG_PARTY, LANG_UNIVERSAL, bot->GetGUID(), {},
++                                 sRandomPlayerbotMgr.FilterBotChat(bot, msg), CHAT_TAG_NONE, bot->GetName());
+ 
+     for (auto receiver : GetRealPlayersInGroup())
+     {
+@@ -3073,8 +3074,8 @@ bool PlayerbotAI::SayToRaid(std::string const& msg)
+         return false;
+ 
+     WorldPacket data;
+-    ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, LANG_UNIVERSAL, bot->GetGUID(), {}, msg, CHAT_TAG_NONE,
+-                                 bot->GetName());
++    ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, LANG_UNIVERSAL, bot->GetGUID(), {},
++                                 sRandomPlayerbotMgr.FilterBotChat(bot, msg), CHAT_TAG_NONE, bot->GetName());
+ 
+     for (auto receiver : GetRealPlayersInGroup())
+     {
+@@ -4785,6 +4786,10 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
+             return true;
+     }
+ 
++    // Local patch (mod-zombie-outbreak): zones another module wants fully awake
++    if (sRandomPlayerbotMgr.IsZoneForcedActive(bot->GetZoneId()))
++        return true;
++
+     // bot is inside a BG, dungeon, or raid — always active
+     if (!WorldPosition(bot).isOverworld())
+         return true;
+diff --git a/src/Bot/RandomPlayerbotMgr.cpp b/src/Bot/RandomPlayerbotMgr.cpp
+index 48d8ae0d..32bda390 100644
+--- a/src/Bot/RandomPlayerbotMgr.cpp
++++ b/src/Bot/RandomPlayerbotMgr.cpp
+@@ -382,7 +382,9 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
+         onlineBotCount < maxAllowedBotCount ? "RandomPlayerbotMgr::Login" : "RandomPlayerbotMgr::UpdateAIInternal");
+ 
+     bool realPlayerIsLogged = false;
+-    if (sPlayerbotAIConfig.DisabledWithoutRealPlayer)
++    // Local patch (mod-zombie-outbreak): another module can keep bots online.
++    bool const disabledWithoutRealPlayer = sPlayerbotAIConfig.DisabledWithoutRealPlayer && !_keepBotsOnline;
++    if (disabledWithoutRealPlayer)
+     {
+         if (sWorldSessionMgr->GetActiveAndQueuedSessionCount() > 0)
+         {
+@@ -410,7 +412,7 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
+         }
+ 
+         if (availableBotCount < maxAllowedBotCount &&
+-            (sPlayerbotAIConfig.DisabledWithoutRealPlayer == false ||
++            (disabledWithoutRealPlayer == false ||
+              (realPlayerIsLogged && DelayLoginBotsTimer != 0 && time(nullptr) >= DelayLoginBotsTimer)))
+         {
+             AddRandomBots();
+@@ -424,7 +426,7 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
+     // If the randombot population requires a trim this cycle, it is not executed when DisabledWithoutRealPlayer is
+     // enabled and there are no real players logged-in. In that case, DisabledWithoutRealPlayer handles logouts.
+     if (availableBotCount > maxAllowedBotCount &&
+-        (!sPlayerbotAIConfig.DisabledWithoutRealPlayer || realPlayerIsLogged))
++        (!disabledWithoutRealPlayer || realPlayerIsLogged))
+         RemoveRandomBots();
+ 
+     if (sPlayerbotAIConfig.SyncLevelWithPlayers && !players.empty())
+@@ -461,7 +463,7 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
+     uint32 updateBots = sPlayerbotAIConfig.RandomBotsPerInterval * onlineBotFocus / 100;
+     uint32 maxNewBots =
+         onlineBotCount < maxAllowedBotCount &&
+-                (sPlayerbotAIConfig.DisabledWithoutRealPlayer == false ||
++                (disabledWithoutRealPlayer == false ||
+                  (realPlayerIsLogged && DelayLoginBotsTimer != 0 && time(nullptr) >= DelayLoginBotsTimer))
+             ? maxAllowedBotCount - onlineBotCount
+             : 0;
+diff --git a/src/Bot/RandomPlayerbotMgr.h b/src/Bot/RandomPlayerbotMgr.h
+index c3690593..5329c164 100644
+--- a/src/Bot/RandomPlayerbotMgr.h
++++ b/src/Bot/RandomPlayerbotMgr.h
+@@ -14,6 +14,7 @@
+ #include "PlayerbotMgr.h"
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <mutex>
+ #include <set>
+ #include <unordered_set>
+@@ -120,6 +121,42 @@ private:
+ class RandomPlayerbotMgr : public PlayerbotHolder
+ {
+ public:
++    // Local patch (mod-zombie-outbreak): while set, random bots stay logged in even
++    // with Playerbots.DisabledWithoutRealPlayer and no real player online.
++    void SetKeepBotsOnline(bool keep) { _keepBotsOnline = keep; }
++    bool IsKeepBotsOnline() const { return _keepBotsOnline; }
++
++    // Local patch (mod-zombie-outbreak): bots in these zones are always active
++    // (see PlayerbotAI::AllowActive), even with no real player nearby.
++    static constexpr uint32 MAX_FORCED_ACTIVE_ZONE = 8192;
++    void SetZoneForcedActive(uint32 zoneId, bool active)
++    {
++        if (zoneId < MAX_FORCED_ACTIVE_ZONE)
++            _forcedActiveZones[zoneId] = active;
++    }
++    void ClearForcedActiveZones()
++    {
++        for (auto& zone : _forcedActiveZones)
++            zone = false;
++    }
++    bool IsZoneForcedActive(uint32 zoneId) const
++    {
++        return zoneId < MAX_FORCED_ACTIVE_ZONE && _forcedActiveZones[zoneId];
++    }
++
++    // Local patch (mod-zombie-outbreak): lets a module rewrite what bots send to
++    // guild, channels, party and raid (say, yell and whisper go through the core's
++    // OnPlayerCanUseChat hook already).
++    using BotChatFilter = void (*)(Player* bot, std::string& msg);
++    void SetBotChatFilter(BotChatFilter filter) { _botChatFilter = filter; }
++    std::string FilterBotChat(Player* bot, std::string const& msg) const
++    {
++        std::string out = msg;
++        if (BotChatFilter filter = _botChatFilter.load())
++            filter(bot, out);
++        return out;
++    }
++
+     static RandomPlayerbotMgr& instance()
+     {
+         static RandomPlayerbotMgr instance;
+@@ -271,6 +308,9 @@ private:
+     time_t PlayersCheckTimer;
+     time_t RealPlayerLastTimeSeen = 0;
+     time_t DelayLoginBotsTimer;
++    std::atomic<bool> _keepBotsOnline{ false };
++    std::array<std::atomic<bool>, MAX_FORCED_ACTIVE_ZONE> _forcedActiveZones{};
++    std::atomic<BotChatFilter> _botChatFilter{ nullptr };
+     time_t printStatsTimer;
+     uint32 AddRandomBots();
+     uint32 RemoveRandomBots();
