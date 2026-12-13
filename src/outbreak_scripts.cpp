@@ -15,7 +15,6 @@
 #include "ScriptedGossip.h"
 #include "StringConvert.h"
 #include "StringFormat.h"
-#include "UnitScript.h"
 #include "WorldScript.h"
 #include "ZombieOutbreak.h"
 
@@ -50,7 +49,14 @@ public:
         { PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_LOGOUT, PLAYERHOOK_ON_PLAYER_RESURRECT,
           PLAYERHOOK_ON_UPDATE, PLAYERHOOK_ON_BEFORE_SEND_CHAT_MESSAGE, PLAYERHOOK_ON_CREATURE_KILL,
           PLAYERHOOK_ON_PVP_KILL, PLAYERHOOK_ON_UPDATE_ZONE, PLAYERHOOK_CAN_PLAYER_USE_CHAT,
-          PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT }) { }
+          PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT, PLAYERHOOK_ON_PLAYER_ENTER_COMBAT }) { }
+
+    // Patient zero: the first player or bot in the outbreak zone to enter combat.
+    // (UnitScript::OnUnitEnterCombat only fires for creatures.)
+    void OnPlayerEnterCombat(Player* player, Unit* /*enemy*/) override
+    {
+        sOutbreakMgr->OnEnterCombat(player);
+    }
 
     using PlayerScript::OnPlayerCanUseChat;
 
@@ -148,18 +154,6 @@ public:
     void OnSpellCast(Spell* spell, Unit* /*caster*/, SpellInfo const* /*spellInfo*/, bool /*skipCheck*/) override
     {
         sOutbreakMgr->OnSpellCast(spell);
-    }
-};
-
-// Patient zero: the first player or bot in the outbreak zone to enter combat.
-class OutbreakUnitScript : public UnitScript
-{
-public:
-    OutbreakUnitScript() : UnitScript("OutbreakUnitScript", true, { UNITHOOK_ON_UNIT_ENTER_COMBAT }) { }
-
-    void OnUnitEnterCombat(Unit* unit, Unit* /*victim*/) override
-    {
-        sOutbreakMgr->OnEnterCombat(unit);
     }
 };
 
@@ -489,7 +483,6 @@ void AddZombieOutbreakScripts()
 {
     new OutbreakWorldScript();
     new OutbreakPlayerScript();
-    new OutbreakUnitScript();
     new OutbreakSpellScript();
     new OutbreakCreatureScript();
     new npc_outbreak_apothecary();
