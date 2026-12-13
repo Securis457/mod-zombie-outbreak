@@ -222,6 +222,7 @@ public:
             { "time",   HandleTime,   SEC_GAMEMASTER, Console::Yes },
             { "zones",  HandleZones,  SEC_GAMEMASTER, Console::Yes },
             { "debug",  HandleDebug,  SEC_GAMEMASTER, Console::Yes },
+            { "schedule", HandleSchedule, SEC_GAMEMASTER, Console::Yes },
         };
 
         static ChatCommandTable commandTable =
@@ -420,6 +421,43 @@ public:
 
         sOutbreakMgr->SetTimeLeft(minutes);
         handler->PSendSysMessage("Spreading now ends in {} minutes.", minutes);
+        return true;
+    }
+
+    // .outbreak schedule [run]: scheduler status, or one check right now (all conditions and the chance)
+    static bool HandleSchedule(ChatHandler* handler, Optional<std::string> action)
+    {
+        if (action && *action == "run")
+        {
+            handler->PSendSysMessage("Schedule check: {}.", sOutbreakMgr->RunScheduleCheck());
+            return true;
+        }
+
+        if (action)
+        {
+            handler->SendSysMessage("Usage: .outbreak schedule [run]");
+            return true;
+        }
+
+        OutbreakConfig const& config = sOutbreakMgr->Config();
+        OutbreakMgr::ScheduleInfo const info = sOutbreakMgr->GetScheduleInfo();
+        auto const hm = [](int64 seconds)
+        {
+            return Acore::StringFormat("{}d {}h {}m", seconds / DAY, (seconds % DAY) / HOUR,
+                (seconds % HOUR) / MINUTE);
+        };
+
+        handler->PSendSysMessage("Outbreak scheduler: {}", config.scheduleEnable ? "on" : "off");
+        handler->PSendSysMessage("  Checks every {} min with {}% chance; next check in {}.",
+            config.scheduleCheckMinutes, config.scheduleChance, hm(info.nextCheckSec));
+        handler->PSendSysMessage("  Needs {} real player(s) online (now {}) and {} days since the last outbreak ({}).",
+            config.scheduleMinRealPlayers, info.realPlayers, config.scheduleMinDaysBetween,
+            info.sinceLastEndSec < 0 ? std::string("none yet") : hm(info.sinceLastEndSec) + " ago");
+        if (info.blocker.empty())
+            handler->SendSysMessage("  Ready: the next check rolls the chance. (.outbreak schedule run checks now)");
+        else
+            handler->PSendSysMessage("  Waiting: {}.", info.blocker);
+
         return true;
     }
 

@@ -151,6 +151,17 @@ public:
     void Stop();                                      // end and cure everyone
     void SetTimeLeft(uint32 minutes);
 
+    // Scheduler (automatic outbreaks)
+    struct ScheduleInfo
+    {
+        uint32 nextCheckSec = 0;     // until the next automatic check
+        int64 sinceLastEndSec = -1;  // -1 = no outbreak has ended yet
+        uint32 realPlayers = 0;      // online, not bots, not GMs
+        std::string blocker;         // why a check would not start one; empty = it rolls the chance
+    };
+    ScheduleInfo GetScheduleInfo();
+    std::string RunScheduleCheck();  // one check now, as the timer would; returns what happened
+
     OutbreakPhase GetPhase() const { return _phase.load(); }
     uint32 GetZone() const { return _zoneId.load(); }
     int64 GetSecondsLeft() const;

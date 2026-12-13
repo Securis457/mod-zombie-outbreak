@@ -263,6 +263,8 @@ ZombieOutbreak.Announce.Spread = 1
 #                     passed since the last one ended, and at least
 #                     MinRealPlayers real (non-bot, non-GM) players are online,
 #                     an outbreak starts with Chance percent in a random zone.
+#                     GMs: .outbreak schedule shows what it is waiting for;
+#                     .outbreak schedule run does one check right away.
 #        Default:     Enable 0, CheckMinutes 60, Chance 10, MinDaysBetween 7,
 #                     MinRealPlayers 1
 

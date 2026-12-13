@@ -87,6 +87,7 @@ random zone. Players, random bots and NPCs catch it, spread it, and race to find
 | `.outbreak time <minutes>` | GM | Change the time left in the spreading phase |
 | `.outbreak zones` | GM | List the configured start zones |
 | `.outbreak debug [on\|off]` | GM | Log bites, leaps and bot decisions to the server log |
+| `.outbreak schedule [run]` | GM | Show what the scheduler is waiting for, or run one check now (conditions and chance apply) |
 
 ## Configuration
 

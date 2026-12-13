@@ -196,24 +196,62 @@ void OutbreakMgr::CheckSchedule(uint32 diff)
     if (_scheduleTimer < _config.scheduleCheckMinutes * MINUTE * IN_MILLISECONDS)
         return;
 
-    _scheduleTimer = 0;
+    std::string const result = RunScheduleCheck();
+    Debug("schedule check: " + result);
+}
+
+OutbreakMgr::ScheduleInfo OutbreakMgr::GetScheduleInfo()
+{
+    ScheduleInfo info;
+    uint32 const intervalMs = _config.scheduleCheckMinutes * MINUTE * IN_MILLISECONDS;
+    info.nextCheckSec = _scheduleTimer < intervalMs ? (intervalMs - _scheduleTimer) / IN_MILLISECONDS : 0;
 
     int64 const lastEnd = int64(sWorldState->getWorldState(WS_LAST_END));
-    if (lastEnd && GameTime::GetGameTime().count() - lastEnd < int64(_config.scheduleMinDaysBetween) * DAY)
-        return;
+    if (lastEnd)
+        info.sinceLastEndSec = std::max<int64>(0, GameTime::GetGameTime().count() - lastEnd);
 
-    uint32 realPlayers = 0;
     for (auto const& [accountId, session] : sWorldSessionMgr->GetAllSessions())
         if (Player* player = session ? session->GetPlayer() : nullptr)
             if (player->IsInWorld() && !IsBot(player) && !player->IsGameMaster())
-                ++realPlayers;
+                ++info.realPlayers;
 
-    if (realPlayers < _config.scheduleMinRealPlayers || !roll_chance_i(_config.scheduleChance))
-        return;
+    if (!_config.enable)
+        info.blocker = "the module is disabled";
+    else if (!_config.scheduleEnable)
+        info.blocker = "Schedule.Enable is 0";
+    else if (GetPhase() == OutbreakPhase::Spreading)
+        info.blocker = "an outbreak is already spreading";
+    else if (info.sinceLastEndSec >= 0 && info.sinceLastEndSec < int64(_config.scheduleMinDaysBetween) * DAY)
+        info.blocker = Acore::StringFormat("the last outbreak ended less than {} days ago (wait {})",
+            _config.scheduleMinDaysBetween,
+            FormatTimeLeft(int64(_config.scheduleMinDaysBetween) * DAY - info.sinceLastEndSec));
+    else if (info.realPlayers < _config.scheduleMinRealPlayers)
+        info.blocker = Acore::StringFormat("{} real player(s) online, {} needed", info.realPlayers,
+            _config.scheduleMinRealPlayers);
+
+    return info;
+}
+
+std::string OutbreakMgr::RunScheduleCheck()
+{
+    _scheduleTimer = 0;
+
+    ScheduleInfo const info = GetScheduleInfo();
+    if (!info.blocker.empty())
+        return "no outbreak: " + info.blocker;
+
+    if (!roll_chance_i(_config.scheduleChance))
+        return Acore::StringFormat("no outbreak: the {}% roll failed", _config.scheduleChance);
 
     std::string error;
     if (!Start(0, error))
+    {
         LOG_ERROR("module", "ZombieOutbreak: scheduled start failed: {}", error);
+        return "start failed: " + error;
+    }
+
+    LOG_INFO("module", "ZombieOutbreak: scheduled outbreak started in {}.", ZoneName(GetZone()));
+    return "outbreak started in " + ZoneName(GetZone());
 }
 
 // ---------------------------------------------------------------------------
