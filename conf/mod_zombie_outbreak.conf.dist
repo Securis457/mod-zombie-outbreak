@@ -380,3 +380,17 @@ ZombieOutbreak.Bots.CurerIdleMinutes = 10
 #        Default:     1
 
 ZombieOutbreak.Bots.CuredGetCure = 1
+
+#    ZombieOutbreak.Bots.SelfCureMinMinutes / SelfCureMaxMinutes
+#        Description: Once the cure is discovered, every infected bot gets cured
+#                     on its own, at a random time within this window: it makes
+#                     the trip to Apothecary Grimsby, buys the cure, comes back,
+#                     drinks it, and then cures others. Bots grouped with a real
+#                     player or inside a dungeon/battleground drink it on the
+#                     spot. Offline infected bots are cured in the database at
+#                     the same average rate. Real players are never cured this
+#                     way: they buy the cure or get one thrown at them.
+#        Default:     5, 60
+
+ZombieOutbreak.Bots.SelfCureMinMinutes = 5
+ZombieOutbreak.Bots.SelfCureMaxMinutes = 60

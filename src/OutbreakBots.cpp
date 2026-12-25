@@ -10,6 +10,9 @@
  *               hearth to Apothecary Grimsby, buy the cure, come back;
  *      curers   (bots holding the cure) throw it at infected bots first, and now
  *               and then announce themselves and go after an infected real player.
+ *      the infected (once the cure is on sale) each go and get cured within
+ *               Bots.SelfCureMin/MaxMinutes: the same trip, then they drink it;
+ *               offline infected bots are cured in the database over the same time.
  *  - Bots in outbreak zones are kept fully active (local mod-playerbots patch).
  */
 
@@ -74,6 +77,8 @@ namespace
         bool paused = false;
         ObjectGuid chasing;         // real player we announced we'd cure
         bool wasCured = false;      // was infected and got cured: gets the cure without the trip
+        bool selfCureArmed = false; // infected, cure on sale: selfCureMs counts down to its own cure
+        uint32 selfCureMs = 0;
         WorldLocation returnTo;     // where a seeker goes back to
     };
 
@@ -210,6 +215,7 @@ void OutbreakMgr::OnBotInfected(Player* bot)
     OutbreakBotData* data = BotData(bot);
     data->role = BotRole::None;   // zombies don't cure
     data->chasing.Clear();
+    data->selfCureArmed = false;
 }
 
 // Every cured bot goes and buys the cure, to cure others.
@@ -220,6 +226,7 @@ void OutbreakMgr::OnBotCured(Player* bot)
 
     OutbreakBotData* data = BotData(bot);
     data->wasCured = true;
+    data->selfCureArmed = false;
     if (data->role == BotRole::None)
     {
         data->role = BotRole::Seeker;
@@ -274,6 +281,7 @@ void OutbreakMgr::ResetAllBots()
 
         data->role = BotRole::None;
         data->chasing.Clear();
+        data->selfCureArmed = false;
         Resume(bot, data);
     }
 }
@@ -302,6 +310,7 @@ void OutbreakMgr::OnBotUpdate(Player* bot, uint32 elapsed)
     OutbreakBotData* data = BotData(bot);
     data->throwCooldown = data->throwCooldown > elapsed ? data->throwCooldown - elapsed : 0;
     data->stageTimer = data->stageTimer > elapsed ? data->stageTimer - elapsed : 0;
+    data->selfCureMs = data->selfCureMs > elapsed ? data->selfCureMs - elapsed : 0;
 
     data->aiTimer += elapsed;
     if (data->aiTimer < _config.botAiIntervalMs)
@@ -312,9 +321,15 @@ void OutbreakMgr::OnBotUpdate(Player* bot, uint32 elapsed)
 
     if (IsInfected(bot))
     {
+        if (GetPhase() != OutbreakPhase::Spreading && _cureForSale.load())
+        {
+            BotSelfCure(bot);    // aftermath: roam normally, then go and get cured
+            return;
+        }
+
         if (GetPhase() != OutbreakPhase::Spreading || !_config.botsHunt)
         {
-            Resume(bot, data);   // aftermath: roam normally until someone cures it
+            Resume(bot, data);   // roam normally until someone cures it
             return;
         }
 
@@ -385,7 +400,8 @@ void OutbreakMgr::BotSeek(Player* bot)
 {
     OutbreakBotData* data = BotData(bot);
 
-    if (bot->HasItemCount(_config.cureItem, 1))
+    // Already has one (not one it just bought: then it still has to come back).
+    if (data->stage == SEEK_START && bot->HasItemCount(_config.cureItem, 1))
     {
         data->role = BotRole::Curer;
         data->idleMs = 0;
@@ -400,7 +416,7 @@ void OutbreakMgr::BotSeek(Player* bot)
     }
 
     // Cured bots (cured while the cure was still undiscovered) skip the trip too.
-    if (data->wasCured && _config.botCuredGetCure)
+    if (data->wasCured && _config.botCuredGetCure && !IsInfected(bot))
     {
         GiveBotCure(bot, data);
         return;
@@ -462,8 +478,57 @@ void OutbreakMgr::BotSeek(Player* bot)
             data->stage = SEEK_START;
             data->role = BotRole::Curer;
             data->idleMs = 0;
+            if (IsInfected(bot))
+            {
+                bot->Say("Much better. Who else needs some of this?", LANG_UNIVERSAL);
+                Cure(bot);      // went for its own cure: drinks it, then cures others
+            }
             break;
     }
+}
+
+// Infected bot after the cure is discovered: carry on normally until its turn comes,
+// then make the trip to the Apothecary (or, if it can't leave, drink a cure on the spot).
+void OutbreakMgr::BotSelfCure(Player* bot)
+{
+    OutbreakBotData* data = BotData(bot);
+    if (!data->selfCureArmed)
+    {
+        data->selfCureArmed = true;
+        data->selfCureMs = urand(_config.botSelfCureMinMinutes, _config.botSelfCureMaxMinutes) *
+            MINUTE * IN_MILLISECONDS;
+        data->role = BotRole::None;
+        data->stage = SEEK_START;
+        Debug(Acore::StringFormat("infected bot {} goes for the cure in {} s", bot->GetName(),
+            data->selfCureMs / IN_MILLISECONDS));
+    }
+
+    if (data->role == BotRole::Seeker)
+    {
+        BotSeek(bot);
+        return;
+    }
+
+    if (data->selfCureMs)
+    {
+        Resume(bot, data);
+        return;
+    }
+
+    // Grouped with a real player, in a dungeon or battleground, or already holding one: no trip.
+    bool const stayPut = (_config.botsRespectGroups && InGroupWithRealPlayer(bot)) ||
+        bot->GetMap()->Instanceable() || bot->HasItemCount(_config.cureItem, 1);
+    if (stayPut || !_config.botsEnable)
+    {
+        Resume(bot, data);
+        bot->Say("Finally, the Apothecary's cure...", LANG_UNIVERSAL);
+        Cure(bot);
+        return;
+    }
+
+    data->role = BotRole::Seeker;
+    data->stage = SEEK_START;
+    BotSeek(bot);
 }
 
 void OutbreakMgr::BotCure(Player* bot)

@@ -127,6 +127,8 @@ struct OutbreakConfig
     float botRealPlayerRange = 300.0f;
     uint32 botCurerIdleMinutes = 10;
     bool botCuredGetCure = true;          // a cured bot gets the cure on the spot (once it's discovered)
+    uint32 botSelfCureMinMinutes = 5;     // once the cure is on sale, an infected bot goes and gets
+    uint32 botSelfCureMaxMinutes = 60;    // cured somewhere in this window (offline bots too)
     std::vector<std::string> botAnnounceLines;
 };
 
@@ -257,6 +259,8 @@ private:
     void BotHunt(Player* bot);
     void BotSeek(Player* bot);
     void BotCure(Player* bot);
+    void BotSelfCure(Player* bot);
+    void CureOfflineBots();
     Unit* FindBiteTarget(Unit* hunter, float radius);
 
     OutbreakConfig _config;

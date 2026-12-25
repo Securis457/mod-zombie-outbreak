@@ -4,6 +4,7 @@
 
 #include "ZombieOutbreak.h"
 #include "CellImpl.h"
+#include "CharacterCache.h"
 #include "Chat.h"
 #include "Map.h"
 #include "Config.h"
@@ -17,6 +18,7 @@
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerSettings.h"
+#include "PlayerbotAIConfig.h"
 #include "Random.h"
 #include "RandomPlayerbotMgr.h"
 #include "Spell.h"
@@ -201,6 +203,9 @@ void OutbreakMgr::LoadConfig(bool reload)
     _config.botRealPlayerRange = sConfigMgr->GetOption<float>("ZombieOutbreak.Bots.RealPlayerRange", 300.0f);
     _config.botCurerIdleMinutes = sConfigMgr->GetOption<uint32>("ZombieOutbreak.Bots.CurerIdleMinutes", 10);
     _config.botCuredGetCure = sConfigMgr->GetOption<bool>("ZombieOutbreak.Bots.CuredGetCure", true);
+    _config.botSelfCureMinMinutes = sConfigMgr->GetOption<uint32>("ZombieOutbreak.Bots.SelfCureMinMinutes", 5);
+    _config.botSelfCureMaxMinutes = std::max(_config.botSelfCureMinMinutes,
+        sConfigMgr->GetOption<uint32>("ZombieOutbreak.Bots.SelfCureMaxMinutes", 60));
     _config.botAnnounceLines = ParseTextList(sConfigMgr->GetOption<std::string>("ZombieOutbreak.Bots.AnnounceLines",
         "Hold still, %s! I've got the Apothecary's cure!|%s! Don't move, this is going to sting!|"
         "Coming for you, %s! Cure incoming!"));
@@ -332,6 +337,7 @@ void OutbreakMgr::Update(uint32 diff)
         if (_cleanCheckTimer >= CLEAN_CHECK_INTERVAL)
         {
             _cleanCheckTimer = 0;
+            CureOfflineBots();
             CheckAllClean();
         }
     }
@@ -587,6 +593,37 @@ uint32 OutbreakMgr::CureAll()
     }
 
     return cured;
+}
+
+// Offline infected bots can't make the trip: cure them in the database, at the rate
+// an online bot would get its cure (on average once per mid-point of the window).
+void OutbreakMgr::CureOfflineBots()
+{
+    if (!_cureForSale.load())
+        return;
+
+    float const avgMinutes = std::max(1.0f,
+        (_config.botSelfCureMinMinutes + _config.botSelfCureMaxMinutes) / 2.0f);
+    float const chance = 100.0f / avgMinutes;   // called once a minute
+    uint32 cured = 0;
+    for (ObjectGuid::LowType lowGuid : LoadSavedInfected())
+    {
+        ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(lowGuid);
+        if (ObjectAccessor::FindConnectedPlayer(guid))
+            continue; // online: cures itself in OnBotUpdate
+
+        if (!sPlayerbotAIConfig.IsInRandomAccountList(sCharacterCache->GetCharacterAccountIdByGuid(guid)))
+            continue; // a real player's character: they have to get the cure themselves
+
+        if (!roll_chance_f(chance))
+            continue;
+
+        PlayerSettingsStore::UpdateSetting(lowGuid, SETTING_SOURCE, SETTING_INFECTED, 0);
+        ++cured;
+    }
+
+    if (cured)
+        Debug(Acore::StringFormat("cured {} offline bots", cured));
 }
 
 void OutbreakMgr::OnLogin(Player* player)

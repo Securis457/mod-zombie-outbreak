@@ -35,6 +35,9 @@ random zone. Players, random bots and NPCs catch it, spread it, and race to find
      - Every cured bot gets one on the spot.
      - Bots with a cure hunt down infected bots, and now and then announce that they're coming
        for an infected real player.
+     - Every infected bot also goes and gets cured on its own within an hour (configurable with
+       `Bots.SelfCureMin/MaxMinutes`); offline infected bots are cured over the same time.
+       Infected real players still have to get the cure themselves.
 5. **It ends** when nobody is infected any more. If nobody finishes the quest, the spreading stops
    after 7 days by default. Infected characters stay infected across logouts and restarts, and a
    running outbreak resumes after a restart.
